@@ -1,0 +1,1724 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#080d1a">
+  <title>Weather Station — Real-time Dashboard</title>
+  <style>
+    :root {
+      --bg: #080d1a;
+      --panel: rgba(20, 29, 49, 0.66);
+      --panel-strong: rgba(20, 29, 49, 0.9);
+      --border: rgba(255, 255, 255, 0.1);
+      --text: #eef4ff;
+      --muted: #91a0bc;
+      --blue: #60a5fa;
+      --amber: #fbbf24;
+      --cyan: #22d3ee;
+      --violet: #a78bfa;
+      --rose: #fb7185;
+      --green: #34d399;
+      --shadow: 0 24px 70px rgba(0, 0, 0, 0.32);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-width: 320px;
+      min-height: 100vh;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 12% 5%, rgba(59, 130, 246, 0.18), transparent 32rem),
+        radial-gradient(circle at 90% 12%, rgba(34, 211, 238, 0.1), transparent 28rem),
+        radial-gradient(circle at 50% 100%, rgba(167, 139, 250, 0.12), transparent 36rem),
+        var(--bg);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      opacity: 0.22;
+      background-image:
+        linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+      background-size: 36px 36px;
+      mask-image: linear-gradient(to bottom, black, transparent 82%);
+    }
+
+    button { font: inherit; }
+
+    .shell {
+      width: min(1440px, 100%);
+      margin: 0 auto;
+      padding: 30px clamp(18px, 3vw, 44px) 26px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      margin-bottom: 28px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .brand-mark {
+      display: grid;
+      width: 46px;
+      height: 46px;
+      flex: 0 0 auto;
+      place-items: center;
+      border: 1px solid rgba(96, 165, 250, 0.34);
+      border-radius: 15px;
+      color: var(--blue);
+      background: linear-gradient(145deg, rgba(96, 165, 250, 0.2), rgba(34, 211, 238, 0.06));
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 10px 30px rgba(37, 99, 235, 0.16);
+    }
+
+    .brand-mark svg { width: 25px; height: 25px; }
+
+    .eyebrow {
+      margin: 0 0 4px;
+      color: var(--blue);
+      font-size: 0.7rem;
+      font-weight: 750;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(1.35rem, 3vw, 2rem);
+      line-height: 1.15;
+      letter-spacing: -0.04em;
+    }
+
+    .subtitle {
+      margin: 7px 0 0;
+      color: var(--muted);
+      font-size: 0.86rem;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .connection-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 40px;
+      padding: 0 14px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      color: var(--muted);
+      background: rgba(15, 23, 42, 0.58);
+      backdrop-filter: blur(16px);
+      font-size: 0.78rem;
+      font-weight: 650;
+      white-space: nowrap;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #64748b;
+      box-shadow: 0 0 0 4px rgba(100, 116, 139, 0.12);
+    }
+
+    .connection-pill[data-state="connected"] .status-dot {
+      background: var(--green);
+      box-shadow: 0 0 0 4px rgba(52, 211, 153, 0.12), 0 0 14px rgba(52, 211, 153, 0.6);
+    }
+
+    .connection-pill[data-state="connecting"] .status-dot,
+    .connection-pill[data-state="reconnecting"] .status-dot {
+      background: var(--amber);
+      box-shadow: 0 0 0 4px rgba(251, 191, 36, 0.12);
+      animation: pulse 1.2s ease-in-out infinite;
+    }
+
+    .connection-pill[data-state="error"] .status-dot,
+    .connection-pill[data-state="offline"] .status-dot {
+      background: var(--rose);
+      box-shadow: 0 0 0 4px rgba(251, 113, 133, 0.12);
+    }
+
+    .export-button {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 40px;
+      padding: 0 16px;
+      border: 1px solid rgba(96, 165, 250, 0.32);
+      border-radius: 12px;
+      color: #e8f1ff;
+      background: linear-gradient(135deg, rgba(59, 130, 246, 0.9), rgba(37, 99, 235, 0.8));
+      box-shadow: 0 10px 26px rgba(37, 99, 235, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 160ms ease, filter 160ms ease, opacity 160ms ease;
+    }
+
+    .export-button:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.08); }
+    .export-button:active:not(:disabled) { transform: translateY(0); }
+    .export-button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .export-button svg { width: 16px; height: 16px; }
+
+    .summary-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 16px;
+      color: var(--muted);
+      font-size: 0.78rem;
+    }
+
+    .summary-strip strong { color: #dbeafe; font-weight: 650; }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .glass {
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      background: linear-gradient(155deg, rgba(255, 255, 255, 0.055), transparent 42%), var(--panel);
+      box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      backdrop-filter: blur(22px);
+    }
+
+    .metric-card {
+      position: relative;
+      min-width: 0;
+      padding: 20px;
+      overflow: hidden;
+      transition: transform 180ms ease, border-color 180ms ease;
+    }
+
+    .metric-card::after {
+      content: "";
+      position: absolute;
+      width: 150px;
+      height: 150px;
+      top: -95px;
+      right: -70px;
+      border-radius: 50%;
+      background: var(--accent);
+      opacity: 0.12;
+      filter: blur(28px);
+      pointer-events: none;
+    }
+
+    .metric-card:hover {
+      transform: translateY(-3px);
+      border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+    }
+
+    .metric-card[data-accent="blue"] { --accent: var(--blue); }
+    .metric-card[data-accent="amber"] { --accent: var(--amber); }
+    .metric-card[data-accent="cyan"] { --accent: var(--cyan); }
+    .metric-card[data-accent="violet"] { --accent: var(--violet); }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .card-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .icon-chip {
+      display: grid;
+      width: 34px;
+      height: 34px;
+      flex: 0 0 auto;
+      place-items: center;
+      border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
+      border-radius: 11px;
+      color: var(--accent);
+      background: color-mix(in srgb, var(--accent) 10%, transparent);
+    }
+
+    .icon-chip svg { width: 18px; height: 18px; }
+
+    .card-label {
+      margin: 0;
+      color: #dbe7fb;
+      font-size: 0.83rem;
+      font-weight: 680;
+    }
+
+    .card-source {
+      display: block;
+      margin-top: 2px;
+      color: var(--muted);
+      font-size: 0.68rem;
+      font-weight: 500;
+    }
+
+    .unit-switch {
+      display: inline-flex;
+      flex: 0 0 auto;
+      gap: 2px;
+      padding: 3px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 9px;
+      background: rgba(2, 6, 23, 0.35);
+    }
+
+    .unit-switch button {
+      min-width: 30px;
+      padding: 4px 6px;
+      border: 0;
+      border-radius: 6px;
+      color: var(--muted);
+      background: transparent;
+      font-size: 0.65rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .unit-switch button[aria-pressed="true"] {
+      color: var(--text);
+      background: color-mix(in srgb, var(--accent) 25%, rgba(255, 255, 255, 0.06));
+    }
+
+    .gauge {
+      --progress: 0;
+      position: relative;
+      display: grid;
+      width: min(148px, 68%);
+      aspect-ratio: 1;
+      margin: 22px auto 18px;
+      place-items: center;
+      border-radius: 50%;
+      background: conic-gradient(from -90deg, var(--accent) calc(var(--progress) * 1%), rgba(148, 163, 184, 0.12) 0);
+      box-shadow: 0 0 30px color-mix(in srgb, var(--accent) 12%, transparent);
+      transition: background 500ms ease;
+    }
+
+    .gauge::before {
+      content: "";
+      position: absolute;
+      inset: 8px;
+      border-radius: inherit;
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      background: radial-gradient(circle at 50% 30%, rgba(255, 255, 255, 0.055), transparent 65%), #111a2d;
+      box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.24);
+    }
+
+    .gauge-inner {
+      position: relative;
+      z-index: 1;
+      text-align: center;
+    }
+
+    .metric-value {
+      display: block;
+      max-width: 120px;
+      overflow: hidden;
+      font-size: clamp(1.55rem, 2.6vw, 2.15rem);
+      font-weight: 760;
+      line-height: 1.05;
+      letter-spacing: -0.055em;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .metric-unit {
+      display: block;
+      margin-top: 5px;
+      color: var(--accent);
+      font-size: 0.74rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+
+    .card-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-height: 18px;
+      color: var(--muted);
+      font-size: 0.69rem;
+    }
+
+    .card-foot strong { color: #d7e3f7; font-weight: 620; }
+    .metric-card.is-stale { opacity: 0.68; }
+
+    .lower-grid {
+      display: grid;
+      grid-template-columns: minmax(310px, 0.82fr) minmax(0, 1.55fr);
+      gap: 16px;
+      margin-top: 16px;
+    }
+
+    .panel {
+      min-width: 0;
+      padding: 22px;
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    .panel-title {
+      margin: 0;
+      font-size: 0.96rem;
+      letter-spacing: -0.02em;
+    }
+
+    .panel-subtitle {
+      margin: 5px 0 0;
+      color: var(--muted);
+      font-size: 0.73rem;
+      line-height: 1.45;
+    }
+
+    .compass-panel { display: flex; flex-direction: column; }
+
+    .compass-stage {
+      position: relative;
+      width: min(280px, 100%);
+      aspect-ratio: 1;
+      margin: 4px auto 12px;
+      border: 1px solid rgba(96, 165, 250, 0.2);
+      border-radius: 50%;
+      background:
+        radial-gradient(circle, rgba(96, 165, 250, 0.09), transparent 58%),
+        repeating-conic-gradient(from -1deg, rgba(255, 255, 255, 0.24) 0deg 1deg, transparent 1deg 15deg),
+        #0d1526;
+      box-shadow: inset 0 0 50px rgba(0, 0, 0, 0.35), 0 0 40px rgba(59, 130, 246, 0.07);
+    }
+
+    .compass-stage::before {
+      content: "";
+      position: absolute;
+      inset: 18px;
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 50%;
+      background: radial-gradient(circle, transparent 0 43%, rgba(255, 255, 255, 0.035) 44% 45%, transparent 46%);
+    }
+
+    .compass-label {
+      position: absolute;
+      z-index: 2;
+      color: var(--muted);
+      font-size: 0.68rem;
+      font-weight: 750;
+      transform: translate(-50%, -50%);
+    }
+
+    .compass-label.cardinal { color: #e8f1ff; font-size: 0.82rem; }
+    .compass-label.north { color: var(--rose); }
+    .compass-label.n { top: 13px; left: 50%; }
+    .compass-label.ne { top: 20%; right: 20%; }
+    .compass-label.e { top: 50%; right: 13px; }
+    .compass-label.se { bottom: 20%; right: 20%; }
+    .compass-label.s { bottom: 13px; left: 50%; }
+    .compass-label.sw { bottom: 20%; left: 20%; }
+    .compass-label.w { top: 50%; left: 13px; }
+    .compass-label.nw { top: 20%; left: 20%; }
+
+    .needle {
+      position: absolute;
+      inset: 26px;
+      z-index: 3;
+      transform: rotate(0deg);
+      transition: transform 750ms cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+    }
+
+    .needle-north,
+    .needle-south {
+      position: absolute;
+      left: 50%;
+      width: 0;
+      height: 0;
+      transform: translateX(-50%);
+    }
+
+    .needle-north {
+      top: 0;
+      border-left: 9px solid transparent;
+      border-right: 9px solid transparent;
+      border-bottom: 70px solid var(--rose);
+      filter: drop-shadow(0 0 10px rgba(251, 113, 133, 0.45));
+    }
+
+    .needle-south {
+      bottom: 0;
+      border-left: 8px solid transparent;
+      border-right: 8px solid transparent;
+      border-top: 62px solid rgba(226, 232, 240, 0.46);
+    }
+
+    .compass-center {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      z-index: 4;
+      display: grid;
+      width: 78px;
+      height: 78px;
+      place-items: center;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 50%;
+      background: rgba(9, 15, 28, 0.94);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.34);
+      transform: translate(-50%, -50%);
+      text-align: center;
+    }
+
+    .compass-degree {
+      display: block;
+      font-size: 1.12rem;
+      font-weight: 760;
+      letter-spacing: -0.04em;
+    }
+
+    .compass-cardinal {
+      display: block;
+      margin-top: 2px;
+      color: var(--rose);
+      font-size: 0.65rem;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+    }
+
+    .compass-meta {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: auto;
+    }
+
+    .mini-stat {
+      padding: 11px 12px;
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 12px;
+      background: rgba(2, 6, 23, 0.25);
+    }
+
+    .mini-stat span {
+      display: block;
+      color: var(--muted);
+      font-size: 0.65rem;
+    }
+
+    .mini-stat strong {
+      display: block;
+      margin-top: 4px;
+      color: #edf4ff;
+      font-size: 0.82rem;
+      font-weight: 680;
+    }
+
+    .chart-panel { display: flex; flex-direction: column; }
+
+    .metric-tabs {
+      display: flex;
+      gap: 4px;
+      padding: 4px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 11px;
+      background: rgba(2, 6, 23, 0.3);
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .metric-tabs button {
+      padding: 7px 10px;
+      border: 0;
+      border-radius: 8px;
+      color: var(--muted);
+      background: transparent;
+      font-size: 0.68rem;
+      font-weight: 680;
+      cursor: pointer;
+      transition: color 150ms ease, background 150ms ease;
+    }
+
+    .metric-tabs button[aria-pressed="true"] {
+      color: #eff6ff;
+      background: rgba(96, 165, 250, 0.17);
+    }
+
+    .chart-wrap {
+      position: relative;
+      min-height: 310px;
+      flex: 1;
+    }
+
+    .chart-empty {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-content: center;
+      color: var(--muted);
+      font-size: 0.8rem;
+      text-align: center;
+      pointer-events: none;
+    }
+
+    .chart-empty[hidden] { display: none; }
+
+    .chart-empty strong {
+      display: block;
+      margin-bottom: 5px;
+      color: #dbeafe;
+      font-size: 0.9rem;
+    }
+
+    /* Baris bawah: Jam WIB/WITA/WIT di kiri + Prediksi Cuaca di sampingnya */
+    .utility-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.95fr);
+      gap: 16px;
+      margin-top: 16px;
+    }
+
+    .world-clock-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .clock-tile {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 15px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 16px;
+      background: rgba(2, 6, 23, 0.32);
+      transition: border-color 200ms ease, background 200ms ease;
+    }
+
+    .clock-tile[data-period="day"] {
+      border-color: rgba(251, 191, 36, 0.24);
+      background: linear-gradient(160deg, rgba(251, 191, 36, 0.08), rgba(2, 6, 23, 0.28));
+    }
+
+    .clock-tile[data-period="night"] {
+      border-color: rgba(96, 165, 250, 0.2);
+      background: linear-gradient(160deg, rgba(96, 165, 250, 0.08), rgba(2, 6, 23, 0.36));
+    }
+
+    .clock-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .clock-city {
+      margin: 0;
+      color: #e2ecfc;
+      font-size: 0.84rem;
+      font-weight: 700;
+    }
+
+    .clock-zone {
+      display: block;
+      margin-top: 2px;
+      color: var(--muted);
+      font-size: 0.65rem;
+    }
+
+    .period-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      font-size: 0.64rem;
+      font-weight: 750;
+      white-space: nowrap;
+    }
+
+    .clock-tile[data-period="day"] .period-badge {
+      color: #fde68a;
+      background: rgba(251, 191, 36, 0.16);
+      border: 1px solid rgba(251, 191, 36, 0.3);
+    }
+
+    .clock-tile[data-period="night"] .period-badge {
+      color: #bfdbfe;
+      background: rgba(96, 165, 250, 0.16);
+      border: 1px solid rgba(96, 165, 250, 0.3);
+    }
+
+    .clock-time {
+      font-size: 1.28rem;
+      font-weight: 760;
+      letter-spacing: -0.03em;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .clock-date {
+      color: var(--muted);
+      font-size: 0.68rem;
+    }
+
+    .forecast-panel {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .forecast-hero {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 16px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 16px;
+      background: rgba(2, 6, 23, 0.32);
+    }
+
+    .forecast-condition {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 750;
+      color: #f1f6ff;
+    }
+
+    .forecast-detail {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 0.72rem;
+      line-height: 1.45;
+    }
+
+    .forecast-chance {
+      flex: 0 0 auto;
+      padding: 8px 11px;
+      border-radius: 12px;
+      text-align: right;
+      border: 1px solid rgba(96, 165, 250, 0.25);
+      background: rgba(96, 165, 250, 0.1);
+    }
+
+    .forecast-chance span {
+      display: block;
+      font-size: 0.62rem;
+      color: var(--muted);
+    }
+
+    .forecast-chance strong {
+      display: block;
+      margin-top: 2px;
+      font-size: 0.92rem;
+      color: #dbeafe;
+    }
+
+    .forecast-notes {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .page-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 18px;
+      color: #71819d;
+      font-size: 0.68rem;
+    }
+
+    .page-footer span { display: inline-flex; align-items: center; gap: 6px; }
+    .page-footer svg { width: 13px; height: 13px; }
+
+    .toast {
+      position: fixed;
+      right: 22px;
+      bottom: 22px;
+      z-index: 20;
+      max-width: min(360px, calc(100vw - 44px));
+      padding: 12px 16px;
+      border: 1px solid rgba(52, 211, 153, 0.28);
+      border-radius: 12px;
+      color: #e9fff6;
+      background: rgba(6, 78, 59, 0.92);
+      box-shadow: var(--shadow);
+      font-size: 0.78rem;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: opacity 180ms ease, transform 180ms ease;
+      pointer-events: none;
+    }
+
+    .toast.visible { opacity: 1; transform: translateY(0); }
+    .toast.error { border-color: rgba(251, 113, 133, 0.32); background: rgba(127, 29, 29, 0.94); }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.35; }
+    }
+
+    @media (max-width: 1180px) {
+      .utility-grid { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 1120px) {
+      .metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .gauge { width: 138px; }
+    }
+
+    @media (max-width: 860px) {
+      .topbar { align-items: flex-start; }
+      .top-actions { max-width: 280px; }
+      .lower-grid { grid-template-columns: 1fr; }
+      .compass-stage { width: 260px; }
+      .chart-wrap { min-height: 280px; }
+    }
+
+    @media (max-width: 560px) {
+      .shell { padding-top: 20px; }
+      .topbar { flex-direction: column; gap: 18px; }
+      .top-actions { width: 100%; max-width: none; justify-content: space-between; }
+      .metrics-grid { grid-template-columns: 1fr; }
+      .world-clock-grid { grid-template-columns: 1fr; }
+      .forecast-notes { grid-template-columns: 1fr; }
+      .metric-card { display: grid; grid-template-columns: minmax(0, 1fr) 132px; column-gap: 14px; align-items: center; }
+      .card-head { grid-column: 1 / -1; }
+      .gauge { grid-column: 2; grid-row: 2; width: 132px; margin: 18px 0 8px; }
+      .card-foot { grid-column: 1; grid-row: 2; flex-direction: column; align-items: flex-start; justify-content: center; }
+      .panel { padding: 18px; }
+      .panel-head { flex-direction: column; }
+      .metric-tabs { justify-content: flex-start; }
+      .page-footer { align-items: flex-start; flex-direction: column; }
+      .compass-stage { width: min(260px, 88vw); }
+      .chart-wrap { min-height: 250px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 15.5h10.2a3.3 3.3 0 1 0-3.1-4.3"/>
+            <path d="M4 19h14.5a2.5 2.5 0 1 0-2.4-3.2"/>
+            <path d="M7 7V4M11 7V3M15 7V5"/>
+          </svg>
+        </div>
+        <div>
+          <p class="eyebrow">ESP32 · MQTT </p>
+          <h1>Weather Station</h1>
+          <p class="subtitle">Monitoring cuaca real-time dalam satu tampilan.</p>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <div class="connection-pill" id="connectionPill" data-state="connecting" role="status" aria-live="polite">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="connectionLabel">Menghubungkan…</span>
+        </div>
+        <button class="export-button" id="exportButton" type="button" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3v12m0 0 4-4m-4 4-4-4"/>
+            <path d="M5 17v3h14v-3"/>
+          </svg>
+          Ekspor CSV
+        </button>
+      </div>
+    </header>
+
+    <section class="summary-strip" aria-label="Status data">
+      <span>Topik: <strong id="topicLabel">weatherstation/sensor/data</strong></span>
+      <span id="lastUpdate">Menunggu data pertama…</span>
+    </section>
+
+    <section class="metrics-grid" aria-label="Parameter cuaca">
+      <article class="metric-card glass" data-accent="blue" id="temperatureCard">
+        <div class="card-head">
+          <div class="card-title">
+            <div class="icon-chip" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+                <path d="M9 14.8V5a3 3 0 0 1 6 0v9.8a5 5 0 1 1-6 0Z"/>
+                <path d="M12 8v9"/>
+              </svg>
+            </div>
+            <div>
+              <h2 class="card-label">Suhu</h2>
+              <span class="card-source">DHT11</span>
+            </div>
+          </div>
+          <div class="unit-switch" aria-label="Satuan suhu">
+            <button type="button" data-temp-unit="C" aria-pressed="true">°C</button>
+            <button type="button" data-temp-unit="F" aria-pressed="false">°F</button>
+          </div>
+        </div>
+        <div class="gauge" id="temperatureGauge">
+          <div class="gauge-inner">
+            <span class="metric-value" id="temperatureValue">—</span>
+            <span class="metric-unit" id="temperatureUnit">°C</span>
+          </div>
+        </div>
+        <div class="card-foot">
+          <span>Rentang DHT11</span>
+          <strong>0–50 °C</strong>
+        </div>
+      </article>
+
+      <article class="metric-card glass" data-accent="amber" id="lightCard">
+        <div class="card-head">
+          <div class="card-title">
+            <div class="icon-chip" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+                <circle cx="12" cy="12" r="4"/>
+                <path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4m0-14.2-1.4 1.4M6.3 17.7l-1.4 1.4"/>
+              </svg>
+            </div>
+            <div>
+              <h2 class="card-label">Intensitas Cahaya</h2>
+              <span class="card-source">BH1750</span>
+            </div>
+          </div>
+        </div>
+        <div class="gauge" id="lightGauge">
+          <div class="gauge-inner">
+            <span class="metric-value" id="lightValue">—</span>
+            <span class="metric-unit">lux</span>
+          </div>
+        </div>
+        <div class="card-foot">
+          <span>Skala logaritmik</span>
+          <strong>0–100k lux</strong>
+        </div>
+      </article>
+
+      <article class="metric-card glass" data-accent="cyan" id="rainCard">
+        <div class="card-head">
+          <div class="card-title">
+            <div class="icon-chip" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3s6 6.2 6 10.2a6 6 0 1 1-12 0C6 9.2 12 3 12 3Z"/>
+                <path d="M9.5 14.5a2.6 2.6 0 0 0 2.5 2"/>
+              </svg>
+            </div>
+            <div>
+              <h2 class="card-label">Hujan</h2>
+              <span class="card-source">Tipping bucket</span>
+            </div>
+          </div>
+        </div>
+        <div class="gauge" id="rainGauge">
+          <div class="gauge-inner">
+            <span class="metric-value" id="rainValue">—</span>
+            <span class="metric-unit">mm total</span>
+          </div>
+        </div>
+        <div class="card-foot">
+          <span>Interval 2 detik</span>
+          <strong id="rainInterval">— mm</strong>
+        </div>
+      </article>
+
+      <article class="metric-card glass" data-accent="violet" id="windCard">
+        <div class="card-head">
+          <div class="card-title">
+            <div class="icon-chip" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+                <path d="M3 8h11a3 3 0 1 0-2.8-4"/>
+                <path d="M3 12h15a3 3 0 1 1-2.8 4"/>
+                <path d="M3 16h6"/>
+              </svg>
+            </div>
+            <div>
+              <h2 class="card-label">Kecepatan Angin</h2>
+              <span class="card-source">Dinamo · INA226</span>
+            </div>
+          </div>
+          <div class="unit-switch" aria-label="Satuan kecepatan angin">
+            <button type="button" data-wind-unit="m/s" aria-pressed="true">m/s</button>
+            <button type="button" data-wind-unit="km/h" aria-pressed="false">km/h</button>
+          </div>
+        </div>
+        <div class="gauge" id="windGauge">
+          <div class="gauge-inner">
+            <span class="metric-value" id="windValue">—</span>
+            <span class="metric-unit" id="windUnit">m/s</span>
+          </div>
+        </div>
+        <div class="card-foot">
+          <span>Tegangan dinamo</span>
+          <strong id="windVoltage">— V</strong>
+        </div>
+      </article>
+    </section>
+
+    <section class="lower-grid">
+      <article class="panel glass compass-panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">Arah Angin</h2>
+            <p class="panel-subtitle">Hall 4 arah · N/E/S/W</p>
+          </div>
+        </div>
+
+        <div class="compass-stage" id="compass" role="img" aria-label="Arah angin belum tersedia">
+          <span class="compass-label cardinal north n">N</span>
+          <span class="compass-label ne">NE</span>
+          <span class="compass-label cardinal e">E</span>
+          <span class="compass-label se">SE</span>
+          <span class="compass-label cardinal s">S</span>
+          <span class="compass-label sw">SW</span>
+          <span class="compass-label cardinal w">W</span>
+          <span class="compass-label nw">NW</span>
+
+          <div class="needle" id="windNeedle" aria-hidden="true">
+            <div class="needle-north"></div>
+            <div class="needle-south"></div>
+          </div>
+
+          <div class="compass-center">
+            <div>
+              <span class="compass-degree" id="directionDegree">—°</span>
+              <span class="compass-cardinal" id="directionCardinal">—</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="compass-meta">
+          <div class="mini-stat">
+            <span>Device</span>
+            <strong id="deviceId">—</strong>
+          </div>
+          <div class="mini-stat">
+            <span>Sequence terakhir</span>
+            <strong id="sequenceValue">—</strong>
+          </div>
+        </div>
+      </article>
+
+      <article class="panel glass chart-panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">Histori 20 Data Terakhir</h2>
+            <p class="panel-subtitle" id="chartSubtitle">Suhu · menunggu data</p>
+          </div>
+          <div class="metric-tabs" aria-label="Pilih parameter grafik">
+            <button type="button" data-metric="temperature" aria-pressed="true">Suhu</button>
+            <button type="button" data-metric="light" aria-pressed="false">Cahaya</button>
+            <button type="button" data-metric="rain" aria-pressed="false">Hujan</button>
+            <button type="button" data-metric="wind" aria-pressed="false">Angin</button>
+          </div>
+        </div>
+
+        <div class="chart-wrap">
+          <canvas id="historyChart" aria-label="Grafik histori parameter cuaca" role="img"></canvas>
+          <div class="chart-empty" id="chartEmpty">
+            <strong>Belum ada data</strong>
+            Grafik akan muncul saat payload MQTT diterima.
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <section class="utility-grid" aria-label="Jam waktu Indonesia dan prediksi cuaca">
+      <article class="panel glass" aria-label="Jam waktu Indonesia siang dan malam">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">Waktu Indonesia · Siang &amp; Malam</h2>
+            <p class="panel-subtitle">Deteksi otomatis waktu siang (06:00–17:59) dan malam (18:00–05:59)</p>
+          </div>
+        </div>
+        <div class="world-clock-grid" id="worldClockGrid"></div>
+      </article>
+
+      <article class="panel glass forecast-panel" aria-label="Prediksi cuaca">
+        <div class="panel-head" style="margin-bottom: 0;">
+          <div>
+            <h2 class="panel-title">Prediksi Cuaca</h2>
+            <p class="panel-subtitle">Estimasi kondisi jangka pendek dari sensor &amp; tren data</p>
+          </div>
+        </div>
+
+        <div class="forecast-hero">
+          <div>
+            <h3 class="forecast-condition" id="forecastCondition">Menunggu Data</h3>
+            <p class="forecast-detail" id="forecastDetail">Prediksi...</p>
+          </div>
+          <div class="forecast-chance">
+            <span>Peluang Hujan</span>
+            <strong id="forecastRainChance">—%</strong>
+          </div>
+        </div>
+
+        <div class="forecast-notes">
+          <div class="mini-stat">
+            <span>Tren Suhu</span>
+            <strong id="forecastTempTrend">—</strong>
+          </div>
+          <div class="mini-stat">
+            <span>Kondisi Angin</span>
+            <strong id="forecastWindState">—</strong>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <footer class="page-footer">
+      <span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>
+        </svg>
+        Target pembaruan 2 detik · waktu grafik menggunakan waktu browser saat pesan diterima
+      </span>
+      <span id="sampleCount">0 data dalam sesi ini</span>
+    </footer>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.4/dist/mqtt.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script>
+    (() => {
+      "use strict";
+
+      const CONFIG = Object.freeze({
+        brokerUrl: "wss://broker.hivemq.com:8884/mqtt",
+        topic: "weatherstation/sensor/data",
+        clientPrefix: "weather-dashboard-",
+        username: "",
+        password: ""
+      });
+
+      const WORLD_ZONES = Object.freeze([
+        { id: "wib", city: "WIB", zoneLabel: "Waktu Indonesia Barat (UTC+7)", timeZone: "Asia/Jakarta" },
+        { id: "wita", city: "WITA", zoneLabel: "Waktu Indonesia Tengah (UTC+8)", timeZone: "Asia/Makassar" },
+        { id: "wit", city: "WIT", zoneLabel: "Waktu Indonesia Timur (UTC+9)", timeZone: "Asia/Jayapura" }
+      ]);
+
+      const MAX_CHART_POINTS = 20;
+      const METRICS = Object.freeze({
+        temperature: { field: "temperature_c", label: "Suhu", unit: "°C", color: "#60a5fa" },
+        light: { field: "light_lux", label: "Cahaya", unit: "lux", color: "#fbbf24" },
+        rain: { field: "rain_mm", label: "Hujan", unit: "mm", color: "#22d3ee" },
+        wind: { field: "wind_speed_ms", label: "Kecepatan Angin", unit: "m/s", color: "#a78bfa" }
+      });
+
+      const state = {
+        client: null,
+        chart: null,
+        history: [],
+        lastData: null,
+        lastMessageAt: 0,
+        temperatureUnit: "C",
+        windUnit: "m/s",
+        metric: "temperature",
+        toastTimer: null
+      };
+
+      const els = {
+        connectionPill: document.getElementById("connectionPill"),
+        connectionLabel: document.getElementById("connectionLabel"),
+        exportButton: document.getElementById("exportButton"),
+        topicLabel: document.getElementById("topicLabel"),
+        lastUpdate: document.getElementById("lastUpdate"),
+        sampleCount: document.getElementById("sampleCount"),
+        temperatureCard: document.getElementById("temperatureCard"),
+        temperatureGauge: document.getElementById("temperatureGauge"),
+        temperatureValue: document.getElementById("temperatureValue"),
+        temperatureUnit: document.getElementById("temperatureUnit"),
+        lightCard: document.getElementById("lightCard"),
+        lightGauge: document.getElementById("lightGauge"),
+        lightValue: document.getElementById("lightValue"),
+        rainCard: document.getElementById("rainCard"),
+        rainGauge: document.getElementById("rainGauge"),
+        rainValue: document.getElementById("rainValue"),
+        rainInterval: document.getElementById("rainInterval"),
+        windCard: document.getElementById("windCard"),
+        windGauge: document.getElementById("windGauge"),
+        windValue: document.getElementById("windValue"),
+        windUnit: document.getElementById("windUnit"),
+        windVoltage: document.getElementById("windVoltage"),
+        windNeedle: document.getElementById("windNeedle"),
+        compass: document.getElementById("compass"),
+        directionDegree: document.getElementById("directionDegree"),
+        directionCardinal: document.getElementById("directionCardinal"),
+        deviceId: document.getElementById("deviceId"),
+        sequenceValue: document.getElementById("sequenceValue"),
+        worldClockGrid: document.getElementById("worldClockGrid"),
+        forecastCondition: document.getElementById("forecastCondition"),
+        forecastDetail: document.getElementById("forecastDetail"),
+        forecastRainChance: document.getElementById("forecastRainChance"),
+        forecastTempTrend: document.getElementById("forecastTempTrend"),
+        forecastWindState: document.getElementById("forecastWindState"),
+        chartSubtitle: document.getElementById("chartSubtitle"),
+        chartEmpty: document.getElementById("chartEmpty"),
+        chartCanvas: document.getElementById("historyChart"),
+        toast: document.getElementById("toast")
+      };
+
+      const numberFormatter = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 2 });
+      const integerFormatter = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 });
+
+      function initWorldClock() {
+        els.worldClockGrid.innerHTML = WORLD_ZONES.map((item) => `
+          <article class="clock-tile" id="clock-${item.id}" data-period="night">
+            <div class="clock-top">
+              <div>
+                <h3 class="clock-city">${item.city}</h3>
+                <span class="clock-zone">${item.zoneLabel}</span>
+              </div>
+              <span class="period-badge" id="period-${item.id}">🌙 Malam</span>
+            </div>
+            <div>
+              <div class="clock-time" id="time-${item.id}">--:--:--</div>
+              <div class="clock-date" id="date-${item.id}">—</div>
+            </div>
+          </article>
+        `).join("");
+        updateWorldClock();
+      }
+
+      function updateWorldClock() {
+        const now = new Date();
+        WORLD_ZONES.forEach((item) => {
+          const timeText = now.toLocaleTimeString("id-ID", {
+            timeZone: item.timeZone,
+            hour12: false,
+            hour: "2-digit",
+            minute: "2-digit",
+            second: "2-digit"
+          });
+
+          const hourText = now.toLocaleTimeString("en-US", {
+            timeZone: item.timeZone,
+            hour12: false,
+            hour: "2-digit"
+          });
+
+          const dateText = now.toLocaleDateString("id-ID", {
+            timeZone: item.timeZone,
+            weekday: "short",
+            day: "numeric",
+            month: "short"
+          });
+
+          const hour = parseInt(hourText, 10);
+          const isDay = Number.isFinite(hour) && hour >= 6 && hour < 18;
+          const period = isDay ? "day" : "night";
+
+          const tileEl = document.getElementById(`clock-${item.id}`);
+          const badgeEl = document.getElementById(`period-${item.id}`);
+          const timeEl = document.getElementById(`time-${item.id}`);
+          const dateEl = document.getElementById(`date-${item.id}`);
+
+          if (tileEl) tileEl.dataset.period = period;
+          if (badgeEl) badgeEl.textContent = isDay ? "☀️ Siang" : "🌙 Malam";
+          if (timeEl) timeEl.textContent = timeText;
+          if (dateEl) dateEl.textContent = dateText;
+        });
+      }
+
+      function updateForecast() {
+        const data = state.lastData;
+        if (!data) return;
+
+        const rainInterval = data.rain_mm_interval ?? 0;
+        const lightLux = data.light_lux ?? 0;
+        const tempC = data.temperature_c;
+        const windMs = data.wind_speed_ms ?? 0;
+
+        let rainChance = 15;
+        if (rainInterval > 0) {
+          rainChance = 95;
+        } else {
+          if (lightLux < 150) rainChance += 35;
+          else if (lightLux < 1000) rainChance += 20;
+          else if (lightLux > 10000) rainChance -= 5;
+
+          if (windMs > 8) rainChance += 15;
+          else if (windMs > 4) rainChance += 8;
+
+          if (tempC !== null && tempC < 24) rainChance += 10;
+        }
+        rainChance = Math.round(clamp(rainChance, 5, 99));
+
+        let condition = "Berawan";
+        let detail = "Kondisi relatif stabil berdasarkan pembacaan sensor saat ini.";
+
+        if (rainInterval > 0) {
+          condition = "🌧️ Hujan Berlangsung";
+          detail = `Tipping bucket terdeteksi (${formatNumber(rainInterval, 1)} mm/interval). Waspadai jalan licin.`;
+        } else if (windMs >= 10) {
+          condition = "💨 Angin Kencang";
+          detail = `Kecepatan angin mencapai ${formatNumber(windMs, 2)} m/s. Perhatikan kestabilan perangkat luar.`;
+        } else if (lightLux >= 8000 && rainChance < 30) {
+          condition = "☀️ Cerah";
+          detail = "Intensitas cahaya tinggi dan curah hujan nihil dalam interval pemantauan.";
+        } else if (rainChance >= 55) {
+          condition = "🌦️ Berpotensi Hujan";
+          detail = "Cahaya meredup dan/atau angin meningkat; kemungkinan hujan dalam waktu dekat.";
+        } else if (lightLux < 300) {
+          condition = "☁️ Redup / Malam";
+          detail = "Intensitas cahaya rendah; tidak ada indikasi hujan aktif.";
+        }
+
+        let tempTrend = "Stabil";
+        if (state.history.length >= 3) {
+          const recent = state.history.slice(-3).map((r) => r.temperature_c).filter((v) => v !== null);
+          if (recent.length >= 2) {
+            const delta = recent[recent.length - 1] - recent[0];
+            if (delta >= 0.6) tempTrend = `↗ Naik (+${formatNumber(delta, 1)} °C)`;
+            else if (delta <= -0.6) tempTrend = `↘ Turun (${formatNumber(delta, 1)} °C)`;
+            else tempTrend = "→ Stabil";
+          }
+        }
+
+        let windState = "Tenang";
+        if (windMs >= 10) windState = "Kencang";
+        else if (windMs >= 4) windState = "Sedang";
+        else if (windMs > 0.5) windState = "Sepoi-sepoi";
+
+        els.forecastCondition.textContent = condition;
+        els.forecastDetail.textContent = detail;
+        els.forecastRainChance.textContent = `${rainChance}%`;
+        els.forecastTempTrend.textContent = tempTrend;
+        els.forecastWindState.textContent = `${windState} (${formatNumber(windMs, 2)} m/s)`;
+      }
+
+      function finiteOrNull(value) {
+        return typeof value === "number" && Number.isFinite(value) ? value : null;
+      }
+
+      function clamp(value, min, max) {
+        return Math.min(max, Math.max(min, value));
+      }
+
+      function formatNumber(value, digits = 2) {
+        if (value === null || !Number.isFinite(value)) return "—";
+        return new Intl.NumberFormat("id-ID", {
+          minimumFractionDigits: digits,
+          maximumFractionDigits: digits
+        }).format(value);
+      }
+
+      function setGauge(element, percent) {
+        element.style.setProperty("--progress", String(clamp(percent, 0, 100)));
+      }
+
+      function setConnection(stateName, detail = "") {
+        const labels = {
+          connecting: "Menghubungkan…",
+          connected: "MQTT terhubung",
+          reconnecting: "Menghubungkan ulang…",
+          offline: "MQTT offline",
+          error: "Koneksi bermasalah"
+        };
+        els.connectionPill.dataset.state = stateName;
+        els.connectionLabel.textContent = labels[stateName] || stateName;
+        els.connectionLabel.title = detail;
+      }
+
+      function showToast(message, type = "success") {
+        window.clearTimeout(state.toastTimer);
+        els.toast.textContent = message;
+        els.toast.className = `toast visible${type === "error" ? " error" : ""}`;
+        state.toastTimer = window.setTimeout(() => {
+          els.toast.className = "toast";
+        }, 3200);
+      }
+
+      function normalizePayload(raw) {
+        return {
+          device_id: typeof raw.device_id === "string" ? raw.device_id : "unknown",
+          sequence: finiteOrNull(raw.sequence),
+          uptime_s: finiteOrNull(raw.uptime_s),
+          temperature_c: finiteOrNull(raw.temperature_c),
+          light_lux: finiteOrNull(raw.light_lux),
+          rain_mm: finiteOrNull(raw.rain_mm),
+          rain_mm_interval: finiteOrNull(raw.rain_mm_interval),
+          wind_voltage_v: finiteOrNull(raw.wind_voltage_v),
+          wind_speed_ms: finiteOrNull(raw.wind_speed_ms),
+          wind_speed_kmh: finiteOrNull(raw.wind_speed_kmh),
+          wind_direction_deg: finiteOrNull(raw.wind_direction_deg),
+          wind_direction_cardinal: typeof raw.wind_direction_cardinal === "string"
+            ? raw.wind_direction_cardinal.slice(0, 8)
+            : ""
+        };
+      }
+
+      function handleMessage(topic, payload) {
+        if (topic !== CONFIG.topic) return;
+
+        try {
+          const parsed = JSON.parse(payload.toString());
+          if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+            throw new Error("Payload bukan objek JSON");
+          }
+
+          const data = normalizePayload(parsed);
+          const now = new Date();
+          data.received_at = now.toISOString();
+          data.received_label = now.toLocaleTimeString("id-ID", { hour12: false });
+
+          state.lastData = data;
+          state.lastMessageAt = Date.now();
+          state.history.push(data);
+          updateDashboard();
+          updateChart();
+          updateForecast();
+        } catch (error) {
+          console.error("Payload MQTT tidak valid:", error);
+          showToast("Payload MQTT tidak valid dan diabaikan.", "error");
+        }
+      }
+
+      function updateDashboard() {
+        const data = state.lastData;
+        if (!data) return;
+
+        document.querySelectorAll(".metric-card").forEach((card) => card.classList.remove("is-stale"));
+        els.exportButton.disabled = false;
+        els.deviceId.textContent = data.device_id;
+        els.sequenceValue.textContent = data.sequence === null ? "—" : `#${integerFormatter.format(data.sequence)}`;
+        els.sampleCount.textContent = `${integerFormatter.format(state.history.length)} data dalam sesi ini`;
+        els.lastUpdate.textContent = "Terakhir diperbarui: baru saja";
+
+        const temperatureC = data.temperature_c;
+        const temperatureShown = temperatureC === null
+          ? null
+          : state.temperatureUnit === "F" ? temperatureC * 9 / 5 + 32 : temperatureC;
+        els.temperatureValue.textContent = formatNumber(temperatureShown, 1);
+        els.temperatureUnit.textContent = `°${state.temperatureUnit}`;
+        setGauge(els.temperatureGauge, temperatureC === null ? 0 : temperatureC / 50 * 100);
+
+        els.lightValue.textContent = data.light_lux === null ? "—" : numberFormatter.format(data.light_lux);
+        const lightPercent = data.light_lux === null ? 0 : Math.log10(data.light_lux + 1) / 5 * 100;
+        setGauge(els.lightGauge, lightPercent);
+
+        els.rainValue.textContent = formatNumber(data.rain_mm, 1);
+        els.rainInterval.textContent = `${formatNumber(data.rain_mm_interval, 1)} mm`;
+        setGauge(els.rainGauge, data.rain_mm === null ? 0 : data.rain_mm / 20 * 100);
+
+        const fallbackKmh = data.wind_speed_ms === null ? null : data.wind_speed_ms * 3.6;
+        const windKmh = data.wind_speed_kmh === null ? fallbackKmh : data.wind_speed_kmh;
+        const windShown = state.windUnit === "m/s" ? data.wind_speed_ms : windKmh;
+        els.windValue.textContent = formatNumber(windShown, 2);
+        els.windUnit.textContent = state.windUnit;
+        els.windVoltage.textContent = `${formatNumber(data.wind_voltage_v, 2)} V`;
+        setGauge(els.windGauge, data.wind_speed_ms === null ? 0 : data.wind_speed_ms / 30 * 100);
+
+        const direction = data.wind_direction_deg;
+        if (direction !== null) {
+          const normalized = ((direction % 360) + 360) % 360;
+          const cardinal = data.wind_direction_cardinal || cardinalFromAngle(normalized);
+          els.directionDegree.textContent = `${integerFormatter.format(normalized)}°`;
+          els.directionCardinal.textContent = cardinal;
+          els.windNeedle.style.transform = `rotate(${normalized}deg)`;
+          els.compass.setAttribute("aria-label", `Arah angin ${integerFormatter.format(normalized)} derajat, ${cardinal}`);
+        } else {
+          els.directionDegree.textContent = "—°";
+          els.directionCardinal.textContent = "—";
+          els.compass.setAttribute("aria-label", "Arah angin belum tersedia");
+        }
+      }
+
+      function cardinalFromAngle(angle) {
+        const names = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+        return names[Math.round(angle / 45) % 8];
+      }
+
+      function createChart() {
+        if (state.chart || typeof window.Chart === "undefined") return;
+
+        const context = els.chartCanvas.getContext("2d");
+        const gradient = context.createLinearGradient(0, 0, 0, 320);
+        gradient.addColorStop(0, "rgba(96, 165, 250, 0.25)");
+        gradient.addColorStop(1, "rgba(96, 165, 250, 0)");
+
+        state.chart = new window.Chart(context, {
+          type: "line",
+          data: {
+            labels: [],
+            datasets: [{
+              label: METRICS.temperature.label,
+              data: [],
+              borderColor: METRICS.temperature.color,
+              backgroundColor: gradient,
+              borderWidth: 2.4,
+              pointRadius: 3,
+              pointHoverRadius: 5,
+              pointBackgroundColor: "#0d1526",
+              pointBorderWidth: 2,
+              tension: 0.32,
+              fill: true,
+              spanGaps: true
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: false,
+            interaction: { intersect: false, mode: "index" },
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                backgroundColor: "rgba(7, 12, 24, 0.94)",
+                titleColor: "#eef4ff",
+                bodyColor: "#cbd5e1",
+                borderColor: "rgba(255,255,255,0.12)",
+                borderWidth: 1,
+                padding: 11,
+                displayColors: true,
+                callbacks: {
+                  label: (context) => `${context.dataset.label}: ${formatNumber(context.parsed.y, 2)} ${context.dataset.unit || ""}`
+                }
+              }
+            },
+            scales: {
+              x: {
+                grid: { color: "rgba(148, 163, 184, 0.07)" },
+                ticks: { color: "#7f8da8", maxRotation: 0, autoSkip: true, maxTicksLimit: 8 },
+                border: { color: "rgba(148, 163, 184, 0.12)" }
+              },
+              y: {
+                beginAtZero: false,
+                grid: { color: "rgba(148, 163, 184, 0.08)" },
+                ticks: { color: "#7f8da8", padding: 8 },
+                border: { display: false }
+              }
+            }
+          }
+        });
+      }
+
+      function updateChart() {
+        if (typeof window.Chart === "undefined") {
+          els.chartEmpty.innerHTML = "<strong>Chart.js gagal dimuat</strong>Periksa koneksi internet atau CDN.";
+          return;
+        }
+
+        createChart();
+        if (!state.chart) return;
+
+        const metric = METRICS[state.metric];
+        const rows = state.history.slice(-MAX_CHART_POINTS);
+        const dataset = state.chart.data.datasets[0];
+
+        state.chart.data.labels = rows.map((row) => row.received_label);
+        dataset.data = rows.map((row) => row[metric.field]);
+        dataset.label = metric.label;
+        dataset.borderColor = metric.color;
+        dataset.pointBorderColor = metric.color;
+        dataset.unit = metric.unit;
+
+        const context = els.chartCanvas.getContext("2d");
+        const gradient = context.createLinearGradient(0, 0, 0, 340);
+        gradient.addColorStop(0, `${metric.color}55`);
+        gradient.addColorStop(1, `${metric.color}00`);
+        dataset.backgroundColor = gradient;
+
+        const values = dataset.data.filter((value) => value !== null && Number.isFinite(value));
+        const minimum = values.length ? Math.min(...values) : 0;
+        const maximum = values.length ? Math.max(...values) : 1;
+        const padding = Math.max((maximum - minimum) * 0.18, metric.unit === "°C" ? 1 : 0.1);
+        if (metric.field === "rain_mm" || metric.field === "light_lux") {
+          state.chart.options.scales.y.beginAtZero = true;
+          state.chart.options.scales.y.suggestedMin = 0;
+        } else {
+          state.chart.options.scales.y.beginAtZero = false;
+          state.chart.options.scales.y.suggestedMin = minimum - padding;
+        }
+        state.chart.options.scales.y.suggestedMax = maximum + padding;
+
+        els.chartSubtitle.textContent = `${metric.label} · ${rows.length}/${MAX_CHART_POINTS} data · ${metric.unit}`;
+        els.chartEmpty.hidden = rows.length > 0;
+        state.chart.update("none");
+      }
+
+      function setTemperatureUnit(unit) {
+        state.temperatureUnit = unit;
+        document.querySelectorAll("[data-temp-unit]").forEach((button) => {
+          button.setAttribute("aria-pressed", String(button.dataset.tempUnit === unit));
+        });
+        updateDashboard();
+      }
+
+      function setWindUnit(unit) {
+        state.windUnit = unit;
+        document.querySelectorAll("[data-wind-unit]").forEach((button) => {
+          button.setAttribute("aria-pressed", String(button.dataset.windUnit === unit));
+        });
+        updateDashboard();
+      }
+
+      function setMetric(metricKey) {
+        state.metric = metricKey;
+        document.querySelectorAll("[data-metric]").forEach((button) => {
+          button.setAttribute("aria-pressed", String(button.dataset.metric === metricKey));
+        });
+        updateChart();
+      }
+
+      function csvCell(value) {
+        if (value === null || value === undefined) return "";
+        let text = String(value);
+        if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+        return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+      }
+
+      function exportCsv() {
+        if (!state.history.length) {
+          showToast("Belum ada data untuk diekspor.", "error");
+          return;
+        }
+
+        const columns = [
+          "received_at", "device_id", "sequence", "uptime_s", "temperature_c", "light_lux",
+          "rain_mm", "rain_mm_interval", "wind_voltage_v", "wind_speed_ms", "wind_speed_kmh",
+          "wind_direction_deg", "wind_direction_cardinal"
+        ];
+        const lines = [columns.join(",")];
+        state.history.forEach((row) => {
+          lines.push(columns.map((column) => csvCell(row[column])).join(","));
+        });
+
+        const blob = new Blob(["\ufeff", lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+        link.href = url;
+        link.download = `weatherstation_${stamp}.csv`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast(`${state.history.length} data diekspor ke CSV.`);
+      }
+
+      function updateFreshness() {
+        if (!state.lastMessageAt) return;
+        const ageSeconds = Math.floor((Date.now() - state.lastMessageAt) / 1000);
+        if (ageSeconds >= 10) {
+          document.querySelectorAll(".metric-card").forEach((card) => card.classList.add("is-stale"));
+          els.lastUpdate.textContent = `Data basi · terakhir ${ageSeconds} detik lalu`;
+        } else {
+          els.lastUpdate.textContent = `Terakhir diperbarui ${ageSeconds} detik lalu`;
+        }
+      }
+
+      function makeClientId() {
+        let randomPart = Math.random().toString(16).slice(2, 10);
+        if (window.crypto && window.crypto.getRandomValues) {
+          const value = new Uint32Array(1);
+          window.crypto.getRandomValues(value);
+          randomPart = value[0].toString(16);
+        }
+        return `${CONFIG.clientPrefix}${randomPart}`;
+      }
+
+      function connectMqtt() {
+        if (typeof window.mqtt === "undefined") {
+          setConnection("error", "MQTT.js tidak tersedia");
+          els.connectionLabel.textContent = "MQTT.js gagal dimuat";
+          showToast("Library MQTT.js gagal dimuat. Periksa koneksi internet.", "error");
+          return;
+        }
+
+        const options = {
+          clientId: makeClientId(),
+          clean: true,
+          connectTimeout: 10000,
+          reconnectPeriod: 3000,
+          keepalive: 30
+        };
+        if (CONFIG.username) options.username = CONFIG.username;
+        if (CONFIG.password) options.password = CONFIG.password;
+
+        setConnection("connecting");
+        state.client = window.mqtt.connect(CONFIG.brokerUrl, options);
+
+        state.client.on("connect", () => {
+          setConnection("connected");
+          state.client.subscribe(CONFIG.topic, { qos: 0 }, (error) => {
+            if (error) {
+              console.error("Subscribe gagal:", error);
+              showToast("Gagal berlangganan topik MQTT.", "error");
+            }
+          });
+        });
+
+        state.client.on("reconnect", () => setConnection("reconnecting"));
+        state.client.on("offline", () => setConnection("offline"));
+        state.client.on("close", () => setConnection("reconnecting"));
+        state.client.on("error", (error) => {
+          console.error("MQTT error:", error);
+          setConnection("error", error.message);
+        });
+        state.client.on("message", handleMessage);
+      }
+
+      els.topicLabel.textContent = CONFIG.topic;
+      els.exportButton.addEventListener("click", exportCsv);
+      document.querySelectorAll("[data-temp-unit]").forEach((button) => {
+        button.addEventListener("click", () => setTemperatureUnit(button.dataset.tempUnit));
+      });
+      document.querySelectorAll("[data-wind-unit]").forEach((button) => {
+        button.addEventListener("click", () => setWindUnit(button.dataset.windUnit));
+      });
+      document.querySelectorAll("[data-metric]").forEach((button) => {
+        button.addEventListener("click", () => setMetric(button.dataset.metric));
+      });
+
+      initWorldClock();
+      window.setInterval(updateWorldClock, 1000);
+      window.setInterval(updateFreshness, 1000);
+      connectMqtt();
+    })();
+  </script>
+</body>
+</html>
