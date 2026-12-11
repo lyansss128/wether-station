@@ -873,7 +873,7 @@
     </header>
 
     <section class="summary-strip" aria-label="Status data">
-      <span>Topik: <strong id="topicLabel">weatherstation/sensor/data</strong></span>
+      <span>Topik: <strong id="topicLabel">weatherstation/esp32-weather-01/data</strong></span>
       <span id="lastUpdate">Menunggu data pertama…</span>
     </section>
 
@@ -1069,7 +1069,7 @@
         <div class="panel-head">
           <div>
             <h2 class="panel-title">Waktu Indonesia · Siang &amp; Malam</h2>
-            <p class="panel-subtitle"></p>
+            <p class="panel-subtitle">Deteksi otomatis waktu siang (06:00–17:59) dan malam (18:00–05:59)</p>
           </div>
         </div>
         <div class="world-clock-grid" id="worldClockGrid"></div>
@@ -1112,7 +1112,7 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
           <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>
         </svg>
-        Target pembaruan 2 detik 
+        Target pembaruan 2 detik · waktu grafik menggunakan waktu browser saat pesan diterima
       </span>
       <span id="sampleCount">0 data dalam sesi ini</span>
     </footer>
@@ -1127,11 +1127,11 @@
       "use strict";
 
       const CONFIG = Object.freeze({
-        brokerUrl: "wss://broker.hivemq.com:8884/mqtt",
-        topic: "weatherstation/sensor/data",
+        brokerUrl: "wss://public.cloud.shiftr.io:443/mqtt",
+        topic: "weatherstation/esp32-weather-01/data",
         clientPrefix: "weather-dashboard-",
-        username: "",
-        password: ""
+        username: "public",
+        password: "public"
       });
 
       const WORLD_ZONES = Object.freeze([
